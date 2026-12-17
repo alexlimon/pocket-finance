@@ -300,6 +300,8 @@ export function computeCashFlow(params: {
  * checkingEnd = checkingStart + NET − savingsAllocation − mmOneTime − sweep
  * savingsEnd  = savingsStart  + savingsAllocation
  * mmEnd       = mm_after (typed) ?? mmStart + mmOneTime + sweep
+ * mmActivity  = mmEnd − (mmStart + mmOneTime + sweep): dividends and trades inside
+ *               Fidelity. Zero unless End is typed. Never part of NET.
  *
  * savingsAllocation is derived from the stored end balance (user edits savings_after directly).
  * sweep is to_mm once entered; until then it projects everything above CHECKING_BUFFER.
@@ -315,6 +317,8 @@ export function computeBalances(summary: MonthlySummary, netAmount: number): {
   mmOneTime:         number;
   sweep:             number;
   sweepIsProjected:  boolean;
+  mmComputedEnd:     number;
+  mmActivity:        number;
   mmEnd:             number;
 } {
   const checkingStart     = Number(summary.checking_before);
@@ -328,13 +332,16 @@ export function computeBalances(summary: MonthlySummary, netAmount: number): {
   const sweepIsProjected = summary.to_mm === null || summary.to_mm === undefined;
   const sweep            = sweepIsProjected ? Math.max(0, available - CHECKING_BUFFER) : Number(summary.to_mm);
   const checkingEnd      = available - sweep;
-  const mmEnd            = summary.mm_after === null || summary.mm_after === undefined
-    ? mmStart + mmOneTime + sweep
-    : Number(summary.mm_after);
+  const mmComputedEnd    = mmStart + mmOneTime + sweep;
+  const mmIsTyped        = summary.mm_after !== null && summary.mm_after !== undefined;
+  const mmEnd            = mmIsTyped ? Number(summary.mm_after) : mmComputedEnd;
+  // Whatever moved inside Fidelity (dividends, trades) that checking never saw.
+  // Shown as its own line so a typed balance never plugs the gap silently.
+  const mmActivity       = mmEnd - mmComputedEnd;
 
   return {
     checkingStart, checkingEnd, savingsStart, savingsEnd, savingsAllocation,
-    mmStart, mmOneTime, sweep, sweepIsProjected, mmEnd,
+    mmStart, mmOneTime, sweep, sweepIsProjected, mmComputedEnd, mmActivity, mmEnd,
   };
 }
 

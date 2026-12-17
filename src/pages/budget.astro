@@ -280,7 +280,7 @@ const variableUpdatedAt = new Map(variableSpendRows.map(r => [r.card, r.balance_
 // must not touch this month's budget.
 const ccPaidKeys    = new Set([...ccPaidMarkers].map(k => k.slice('cc_paid_'.length)));
 const ccPaymentPaid = ccSettings.some(s => ccPaidKeys.has(`${s.card}_${prev}`));
-const { checkingStart, checkingEnd, savingsStart, savingsEnd, savingsAllocation, mmStart, mmOneTime, sweep, sweepIsProjected, mmEnd } = balances;
+const { checkingStart, checkingEnd, savingsStart, savingsEnd, savingsAllocation, mmStart, mmOneTime, sweep, sweepIsProjected, mmActivity, mmEnd } = balances;
 
 // ── CC statement pacing ───────────────────────────────────────────────────────
 // Pacing runs on the cycle axis: cycle M spans (M-1, endDay+1) → (M, endDay).
@@ -493,6 +493,13 @@ const projection    = projectionModel && projectCCSpend(projectionModel, project
           <span class="balance-edit tabular-nums cursor-pointer rounded px-2 py-0.5 hover:bg-surface-hover text-stone-800 font-medium" id="mm-sweep-val"
             data-field="to_mm" data-value={summary.to_mm ?? ''} data-placeholder={sweep.toFixed(2)} data-blank-is-null="1" data-label="the monthly sweep">{fmt(sweep)}</span>
         </div>
+        {summary.mm_after != null && (
+          <div class="flex items-center justify-between text-sm mt-1"
+            title="Typed End minus Start + one-time + sweep: dividends and trades inside Fidelity. Not part of NET.">
+            <span class="text-stone-500">Fidelity activity</span>
+            <span class="tabular-nums px-2 text-stone-800" id="mm-activity-val">{fmt(mmActivity, { sign: true })}</span>
+          </div>
+        )}
         <div class="flex items-center justify-between text-sm mt-1 pt-1 border-t border-surface-border">
           <span class="text-stone-600 font-medium">End{summary.mm_after != null && <span class="ml-1 text-xs font-normal text-stone-400">typed</span>}</span>
           <span class="balance-edit tabular-nums cursor-pointer rounded px-2 py-0.5 hover:bg-surface-hover font-semibold text-stone-800" id="mm-end-val"
@@ -1294,6 +1301,8 @@ function recalcCashFlow(recurringVal: number) {
   u('checking-sweep-deduct', projected.sweep, '-');
   u('mm-sweep-val',     projected.sweep);
   u('mm-end-val',       projected.mmEnd);
+  const activityEl = document.getElementById('mm-activity-val');
+  if (activityEl) activityEl.textContent = (projected.mmActivity >= 0 ? '+' : '') + usd(projected.mmActivity);
   u('fb-cc-payment',    ccPayment);
   u('fb-total-checking', fixedChecking + ccPayment);
 
